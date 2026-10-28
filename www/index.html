@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IL OBD-III Monitor</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">IL</span>
+    <div class="brand-text">
+      <div class="brand-name">OBD-III Monitor</div>
+      <div class="brand-sub">Interstitium Labs</div>
+    </div>
+  </div>
+  <div id="conn-pill" class="pill pill-off">Disconnected</div>
+</header>
+
+<div id="sim-banner" class="sim-banner hidden">SIMULATION — values are generated on-device, not from a vehicle</div>
+
+<main>
+  <!-- CONNECT -->
+  <section id="view-connect" class="view active">
+    <h2>Adapter</h2>
+    <div class="card">
+      <div class="row between">
+        <div>
+          <div class="card-title">ELM327 Bluetooth adapter</div>
+          <div class="card-sub" id="bt-state">Bluetooth state unknown</div>
+        </div>
+        <button id="btn-bt-refresh" class="btn btn-ghost">Refresh</button>
+      </div>
+      <div id="last-adapter" class="last-adapter hidden">
+        <span id="last-adapter-text"></span>
+        <button id="btn-reconnect" class="btn btn-primary btn-sm">Reconnect</button>
+      </div>
+      <div class="row gap">
+        <button id="btn-scan" class="btn btn-primary">Scan for adapters</button>
+        <button id="btn-disconnect" class="btn btn-danger hidden">Disconnect</button>
+      </div>
+      <div id="device-list" class="device-list">
+        <div class="empty">No devices yet. Pair your ELM327 adapter in Android Bluetooth settings first, then scan.</div>
+      </div>
+      <div id="proto-status" class="proto-status"></div>
+    </div>
+
+    <div class="card demo-card">
+      <div class="card-title">No adapter handy?</div>
+      <p class="card-sub">Run the monitor against a simulated ELM327 adapter. The demo vehicle starts healthy with some readiness monitors unset; a few minutes in, a misfire sets a code while you watch — exactly the event this app exists to catch. The SIMULATION banner stays on throughout.</p>
+      <button id="btn-demo" class="btn btn-demo">Start SIMULATION demo</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">What "OBD-III" means here — honestly</div>
+      <p class="card-sub">OBD-III is a proposed standard built on continuous monitoring and remote fault reporting — the car reports emissions faults itself instead of waiting for an inspection. No production car speaks a separate "OBD-III protocol" today, so this app layers the OBD-III concept — continuous watch, instant fault capture, readiness tracking and reporting — on the standard OBD-II link (SAE J1979) your car already has. Same adapter, same port, more vigilance.</p>
+      <p class="card-sub"><strong>Every make, every feature.</strong> Mercedes-Benz · BMW · Audi · Volkswagen · Porsche · Toyota · Lexus · Honda · Acura · Ford · Lincoln · Chevrolet · GMC · Cadillac · Buick · Jeep · Dodge · Ram · Chrysler · Fiat · Alfa Romeo · Hyundai · Kia · Genesis · Nissan · Infiniti · Subaru · Mazda · Mitsubishi · Volvo · Jaguar · Land Rover · Mini · Tesla (where OBD-II applies) — and every other OBD-II make through the current (2026) model year. Nothing is gated, nothing is a paid tier.</p>
+    </div>
+  </section>
+
+  <!-- MONITOR -->
+  <section id="view-monitor" class="view">
+    <div class="row between">
+      <h2>Continuous watch</h2>
+      <button id="btn-watch" class="btn btn-primary btn-sm" disabled>Start watch</button>
+    </div>
+    <div class="card watch-card">
+      <div class="watch-state" id="watch-state">Not watching</div>
+      <div class="watch-grid">
+        <div><span>MIL (check engine)</span><strong id="w-mil">—</strong></div>
+        <div><span>Stored codes</span><strong id="w-count">—</strong></div>
+        <div><span>Since watch start</span><strong id="w-events">0 events</strong></div>
+      </div>
+      <p class="card-sub">While watching, the app polls the car continuously. The moment a trouble code sets, it is captured with the time, the freeze frame and the driving context — caught when it happens, not at the next scan.</p>
+    </div>
+    <h3 class="subhead">Fault events</h3>
+    <div id="event-list" class="codes-list">
+      <div class="empty">No fault events captured yet in this app. Events stay on this device and feed the Report tab.</div>
+    </div>
+  </section>
+
+  <!-- READINESS -->
+  <section id="view-ready" class="view">
+    <div class="row between">
+      <h2>Inspection readiness</h2>
+      <button id="btn-ready-refresh" class="btn btn-ghost btn-sm" disabled>Refresh</button>
+    </div>
+    <div id="verdict-box" class="card verdict">
+      <div class="card-title">Pre-inspection verdict</div>
+      <div id="verdict-text" class="verdict-text">Connect an adapter (or start the demo) to read readiness.</div>
+      <p class="card-sub">This mirrors what a state inspection computer reads over the same port. The official result always comes from the inspection station — this is your rehearsal, not the exam.</p>
+    </div>
+    <div class="card">
+      <div class="row between">
+        <div class="card-title">Emissions self-check score</div>
+        <div id="score" class="score">—</div>
+      </div>
+      <p class="card-sub" id="score-note">Combines MIL state, stored codes and monitor completeness. Informational only.</p>
+    </div>
+    <h3 class="subhead">Monitors since codes last cleared (PID $01)</h3>
+    <div id="monitors-since" class="pid-list"></div>
+    <h3 class="subhead">Monitors this drive cycle (PID $41)</h3>
+    <div id="monitors-cycle" class="pid-list"></div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="view-report" class="view">
+    <h2>Fault report</h2>
+    <div class="card">
+      <div class="card-title">Report out — the OBD-III way</div>
+      <p class="card-sub">A complete report of the current vehicle state and every captured fault event, ready to send. It is pre-addressed to the owner's keeper address; sending always happens through the share sheet — this app never sends anything silently.</p>
+      <div class="row gap wrap">
+        <button id="btn-report-share" class="btn btn-primary">Share / email report</button>
+        <button id="btn-report-refresh" class="btn btn-ghost">Rebuild report</button>
+      </div>
+    </div>
+    <div class="card"><pre id="report-body" class="report-body">No report yet — connect and read the vehicle first.</pre></div>
+  </section>
+
+  <!-- GUIDE -->
+  <section id="view-guide" class="view">
+    <h2>Drive-cycle guidance</h2>
+    <div class="card">
+      <div class="card-title">The generic drive cycle</div>
+      <p class="card-sub">Readiness monitors complete when the car sees the conditions each test needs. The widely published generic cycle:</p>
+      <ol class="guide-list">
+        <li><strong>Cold start:</strong> engine coolant and intake air within a few degrees of each other (overnight soak is ideal). Idle 2½ minutes with A/C and rear defrost on.</li>
+        <li><strong>Accelerate</strong> at half throttle to 55 mph (88 km/h); hold steady for 3 minutes.</li>
+        <li><strong>Decelerate</strong> to 20 mph (32 km/h) without braking or shifting; then accelerate at ¾ throttle to 55–60 mph.</li>
+        <li><strong>Hold</strong> 55–60 mph for 5 minutes, then decelerate to a stop without braking.</li>
+      </ol>
+      <p class="card-sub">Watch the Readiness tab while you drive (passenger only, please) — monitors flip to Complete as their tests run.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Per-monitor notes</div>
+      <p class="card-sub"><strong>EVAP:</strong> needs a cold start, fuel between ¼ and ¾ tank, and gentle cruise — it is usually the last to set. <strong>Catalyst:</strong> needs sustained highway cruise with varied load. <strong>O2 sensor / heater:</strong> runs early, on cold start and steady cruise. <strong>EGR:</strong> needs deceleration from cruise (closed-throttle decel). <strong>Misfire / fuel / comprehensive:</strong> continuous — they run whenever the engine runs.</p>
+      <p class="card-sub"><strong>Warning:</strong> clearing codes or disconnecting the battery resets every monitor to Incomplete. Never clear codes right before an inspection — the car will be turned away as "not ready" even with the fault fixed.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="connect">Connect</button>
+  <button class="tab" data-view="monitor">Watch</button>
+  <button class="tab" data-view="ready">Readiness</button>
+  <button class="tab" data-view="report">Report</button>
+  <button class="tab" data-view="guide">Guide</button>
+</nav>
+
+<footer class="app-footer">IL OBD-III Monitor v1.0.0 · Built by Interstitium Labs · OBD-III concept on the OBD-II link — no accounts, no ads, no silent sends</footer>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div id="modal-title" class="modal-title"></div>
+    <div id="modal-body" class="modal-body"></div>
+    <div class="row gap end">
+      <button id="modal-cancel" class="btn btn-ghost">Cancel</button>
+      <button id="modal-ok" class="btn btn-danger">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/dtc-data.js"></script>
+<script src="js/pids.js"></script>
+<script src="js/readiness.js"></script>
+<script src="js/sim3.js"></script>
+<script src="js/elm.js"></script>
+<script src="js/app3.js"></script>
+</body>
+</html>
